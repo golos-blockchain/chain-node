@@ -2092,12 +2092,12 @@ namespace golos { namespace chain {
 
             /// Add the highest voted witnesses
             flat_set<witness_id_type> selected_voted;
-            selected_voted.reserve(STEEMIT_MAX_VOTED_WITNESSES);
+            selected_voted.reserve(max_voted_witnesses());
 
             const auto &widx = get_index<witness_index>().indices().get<by_vote_name>();
             for (auto itr = widx.begin();
                  itr != widx.end() &&
-                 selected_voted.size() < STEEMIT_MAX_VOTED_WITNESSES;
+                 selected_voted.size() < max_voted_witnesses();
                  ++itr) {
                 if (has_hardfork(STEEMIT_HARDFORK_0_14__278) &&
                     (itr->signing_key == public_key_type())) {
@@ -2154,7 +2154,7 @@ namespace golos { namespace chain {
             for (auto witness_count =
                     selected_voted.size() + selected_miners.size();
                  sitr != schedule_idx.end() &&
-                 witness_count < STEEMIT_MAX_WITNESSES;
+                 witness_count < max_witnesses();
                  ++sitr) {
                 new_virtual_time = sitr->virtual_scheduled_time; /// everyone advances to at least this time
                 processed_witnesses.push_back(sitr);
@@ -2197,13 +2197,26 @@ namespace golos { namespace chain {
                 reset_virtual_schedule_time();
             }
 #ifndef STEEMIT_BUILD_TESTNET
-            size_t expected_active_witnesses = std::min(size_t(STEEMIT_MAX_WITNESSES), widx.size());
-            if (head_block_num() > 14400) {
-                FC_ASSERT(active_witnesses.size() ==
-                          expected_active_witnesses, "number of active witnesses does not equal expected_active_witnesses=${expected_active_witnesses}",
-                        ("active_witnesses.size()", active_witnesses.size())("STEEMIT_MAX_WITNESSES", STEEMIT_MAX_WITNESSES)("expected_active_witnesses", expected_active_witnesses));
+            if (limit_max_witnesses() == max_witnesses_limit::flex) {
+                FC_ASSERT(active_witnesses.size() >= 2, "number of active witnesses should be at least 2, but it is: ${active_witnesses}",
+                    ("active_witnesses", active_witnesses.size())
+                );
+            } else {
+                size_t expected_active_witnesses = std::min(size_t(max_witnesses()), widx.size());
+                if (head_block_num() > 14400) {
+                    FC_ASSERT(active_witnesses.size() ==
+                              expected_active_witnesses, "number of active witnesses does not equal expected_active_witnesses=${expected_active_witnesses}",
+                            ("active_witnesses.size()", active_witnesses.size())("STEEMIT_MAX_WITNESSES", STEEMIT_MAX_WITNESSES)("expected_active_witnesses", expected_active_witnesses));
+                }
             }
 #endif
+
+            if (limit_max_witnesses() == max_witnesses_limit::flex) {
+                const auto& gprops = get_dynamic_global_properties();
+                modify(gprops, [&](dynamic_global_property_object& gpo) {
+                    gpo.active_witnesses = std::min(uint16_t(active_witnesses.size()), max_witnesses());
+                });
+            }
 
             auto majority_version = wso.majority_version;
 
@@ -2326,7 +2339,7 @@ namespace golos { namespace chain {
  *  See @ref witness_object::virtual_last_update
  */
         void database::update_witness_schedule() {
-            if ((head_block_num() % STEEMIT_MAX_WITNESSES) ==
+            if ((head_block_num() % count_witnesses()) ==
                 0) //wso.next_shuffle_block_num )
             {
                 if (has_hardfork(STEEMIT_HARDFORK_0_4)) {
@@ -3429,7 +3442,7 @@ namespace golos { namespace chain {
                     content_reward = new_steem - worker_reward - witness_reward - vesting_reward;
                 }
 
-                witness_reward *= STEEMIT_MAX_WITNESSES;
+                witness_reward *= count_witnesses();
 
                 if (cwit.schedule == witness_object::timeshare) {
                     witness_reward *= wso.timeshare_weight;
@@ -3671,7 +3684,7 @@ namespace golos { namespace chain {
 
 #ifndef STEEMIT_BUILD_TESTNET
             /// 0 block rewards until at least STEEMIT_MAX_WITNESSES have produced a POW
-            if (props.num_pow_witnesses < STEEMIT_MAX_WITNESSES &&
+            if (props.num_pow_witnesses < count_witnesses() &&
                 props.head_block_number < STEEMIT_START_VESTING_BLOCK) {
                 return asset(0, STEEM_SYMBOL);
             }
@@ -6056,6 +6069,42 @@ namespace golos { namespace chain {
                     apply_hardfork(i);
                 }
             }
+        }
+
+        max_witnesses_limit database::limit_max_witnesses() const {
+            auto head = head_block_num();
+            if (head >= max_witnesses_flex_from_block) {
+                return max_witnesses_limit::flex;
+            }
+            if (head >= max_witnesses_oct26_from_block) {
+                return max_witnesses_limit::oct26;
+            }
+            return max_witnesses_limit::fixed;
+        }
+
+        uint16_t database::max_voted_witnesses() const {
+            auto lim = limit_max_witnesses();
+            if (lim == max_witnesses_limit::oct26) {
+                return 11;
+            }
+            return STEEMIT_MAX_VOTED_WITNESSES;
+        }
+
+        uint16_t database::count_voted_witnesses() const {
+            auto lim = limit_max_witnesses();
+            if (lim == max_witnesses_limit::flex) {
+                const auto& gpo = get_dynamic_global_properties();
+                return gpo.active_witnesses - STEEMIT_MAX_MINER_WITNESSES - STEEMIT_MAX_RUNNER_WITNESSES;
+            }
+            return max_voted_witnesses();
+        }
+
+        uint16_t database::max_witnesses() const {
+            return max_voted_witnesses() + STEEMIT_MAX_MINER_WITNESSES + STEEMIT_MAX_RUNNER_WITNESSES;
+        }
+
+        uint16_t database::count_witnesses() const {
+            return count_voted_witnesses() + STEEMIT_MAX_MINER_WITNESSES + STEEMIT_MAX_RUNNER_WITNESSES;
         }
 
         void database::apply_hardfork(uint32_t hardfork) {

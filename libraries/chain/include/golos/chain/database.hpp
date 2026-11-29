@@ -10,6 +10,7 @@
 #include <golos/chain/fork_database.hpp>
 #include <golos/chain/block_log.hpp>
 #include <golos/chain/hardfork.hpp>
+#include <golos/chain/witness_types.hpp>
 #include <golos/protocol/protocol.hpp>
 
 #include <fc/signals.hpp>
@@ -731,6 +732,12 @@ namespace golos { namespace chain {
             /* For testing and debugging only. Given a hardfork
                with id N, applies all hardforks with id <= N */
             void set_hardfork(uint32_t hardfork, bool process_now = true);
+
+            max_witnesses_limit limit_max_witnesses() const;
+            uint16_t max_voted_witnesses() const;
+            uint16_t count_voted_witnesses() const;
+            uint16_t max_witnesses() const;
+            uint16_t count_witnesses() const;
 
             void validate_invariants() const;
 

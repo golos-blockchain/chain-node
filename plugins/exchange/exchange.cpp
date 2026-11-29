@@ -10,7 +10,7 @@
 namespace golos { namespace plugins { namespace exchange {
 
 using sym_path = std::vector<asset_symbol_type>;
-bool sym_exists(const auto& path, auto sym) {
+bool sym_exists(const sym_path& path, asset_symbol_type sym) {
     return std::find(path.begin(), path.end(), sym) != path.end();
 };
 

@@ -30,5 +30,7 @@ namespace golos { namespace api {
         min_golos_power_to_emission = _db.get_min_gp_to_emission();
 
         min_golos_power_for_groups = _db.get_min_gp_for_groups();
+
+        active_witnesses = dgp.active_witnesses;
     }
 } } // golos::api

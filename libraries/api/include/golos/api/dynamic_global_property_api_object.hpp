@@ -50,6 +50,7 @@ namespace golos { namespace api {
         asset accumulative_emission_per_day = asset(0, STEEM_SYMBOL);
         std::pair<asset, asset> min_golos_power_to_emission;
         std::pair<asset, asset> min_golos_power_for_groups;
+        uint16_t active_witnesses = STEEMIT_MAX_WITNESSES;
     };
 
 } } // golos::api
@@ -94,4 +95,5 @@ FC_REFLECT(
     (accumulative_emission_per_day)
     (min_golos_power_to_emission)
     (min_golos_power_for_groups)
+    (active_witnesses)
 )

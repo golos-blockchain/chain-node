@@ -74,6 +74,7 @@ if(BUILD_SHARED_LIBRARIES)
             include/golos/chain/steem_objects.hpp
             include/golos/chain/transaction_object.hpp
             include/golos/chain/witness_objects.hpp
+            include/golos/chain/witness_types.hpp
             include/golos/chain/curation_info.hpp
             include/golos/chain/worker_objects.hpp
             include/golos/chain/event_objects.hpp
